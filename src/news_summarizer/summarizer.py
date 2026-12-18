@@ -52,10 +52,11 @@ def summarize(client: anthropic.Anthropic, prompt: str) -> str:
     return resumo.strip()
 
 
-def run(input_path: Path, output_path: Path) -> None:
+def run(input_path: Path, output_path: Path, client: anthropic.Anthropic | None = None) -> None:
     """Lê as notícias, resume cada uma e salva o CSV com a coluna summary."""
-    # 1. criar o cliente
-    client = anthropic.Anthropic()
+    # 1. usar o cliente recebido ou, se não veio nenhum, criar o cliente real
+    if client is None:
+        client = anthropic.Anthropic()
     # 2. carregar as notícias
     df = load_articles(input_path)
     # 3. criar uma lista vazia para os resumos
