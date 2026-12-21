@@ -58,7 +58,7 @@ def test_summarize_devolve_so_o_texto(cliente_falso):
     # 1. chamar a summarize com o cliente falso
     resumo = summarize(cliente_falso, "prompt de teste")
     # 2. conferir o texto e que houve UMA chamada
-    assert resumo == "Resumo falso."
+    assert resumo == "Resumo quebrado."
     cliente_falso.messages.create.assert_called_once()
 
 
