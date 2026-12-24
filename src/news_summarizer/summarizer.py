@@ -1,17 +1,20 @@
-"""P1 v0: lê notícias de um CSV, resume cada uma com o Claude e salva outro CSV."""
+"""P1: lê notícias de um CSV, resume cada uma com o Claude e grava no Postgres."""
 from pathlib import Path
 
 import anthropic
 import pandas as pd
+import psycopg
+
+from news_summarizer.db import save_article, save_summary
 
 MODEL = "claude-haiku-5-5"
 
 
 def load_articles(path: Path) -> pd.DataFrame:
-    """Lê o CSV e confere se as colunas title e text existem."""
+    """Lê o CSV e confere se as colunas title, source, url e text existem."""
     df = pd.read_csv(path)
 
-    for column in ["title", "text"]:
+    for column in ["title", "source", "url", "text"]:
         if column not in df.columns:
             raise ValueError(f"A coluna {column} não existe no CSV.")
 
@@ -52,24 +55,20 @@ def summarize(client: anthropic.Anthropic, prompt: str) -> str:
     return resumo.strip()
 
 
-def run(input_path: Path, output_path: Path, client: anthropic.Anthropic | None = None) -> None:
-    """Lê as notícias, resume cada uma e salva o CSV com a coluna summary."""
+def run(input_path: Path, conn: psycopg.Connection, client: anthropic.Anthropic | None = None) -> None:
+    """Lê as notícias do CSV, resume cada uma e grava notícia e resumo no Postgres."""
     # 1. usar o cliente recebido ou, se não veio nenhum, criar o cliente real
     if client is None:
         client = anthropic.Anthropic()
     # 2. carregar as notícias
     df = load_articles(input_path)
-    # 3. criar uma lista vazia para os resumos
-    resumos = []
-    # 4. para cada notícia: mostrar o progresso, montar o prompt, resumir e guardar
+    # 3. para cada notícia: mostrar o progresso, resumir, gravar e confirmar
     for i in range(len(df)):
         noticia = df.iloc[i]
         print(f"Resumindo {i + 1} de {len(df)}: {noticia['title']}")
         prompt = build_prompt(noticia["title"], noticia["text"])
         resumo = summarize(client, prompt)
-        resumos.append(resumo)
-    # 5. gravar a coluna summary
-    df["summary"] = resumos
-    # 6. salvar o CSV
-    df.to_csv(output_path, index=False)
-    print(f"Pronto: {len(resumos)} resumos salvos em {output_path}")   
+        article_id = save_article(conn, noticia["title"], noticia["source"], noticia["url"], noticia["text"])
+        save_summary(conn, article_id, resumo, MODEL)
+        conn.commit()
+    print(f"Pronto: {len(df)} resumos gravados no Postgres")

@@ -1,11 +1,13 @@
+import os
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import pandas as pd
+import psycopg
 import pytest
 
+from news_summarizer.db import load_summaries
 from news_summarizer.summarizer import build_prompt, load_articles, run, summarize
-
 
 @pytest.fixture
 def claude_falso():
@@ -20,6 +22,16 @@ def claude_falso():
     client = MagicMock()
     client.messages.create.return_value = resposta
     return client
+
+@pytest.fixture
+def conn():
+    """Conexão com o banco de teste, com as tabelas criadas e vazias."""
+    database_url = os.environ.get("TEST_DATABASE_URL", "dbname=news_test")
+    with psycopg.connect(database_url) as conn:
+        conn.execute(Path("schema.sql").read_bytes())
+        conn.execute("TRUNCATE articles, summaries RESTART IDENTITY")
+        conn.commit()
+        yield conn
 
 
 def test_build_prompt_titulo_e_texto_aparecem_entre_tags():
@@ -41,7 +53,11 @@ def test_load_articles_csv_valido_uma_linha_por_noticia(tmp_path):
     # 1. montar o caminho de um arquivo CSV dentro da pasta temporária
     caminho = tmp_path / "articles.csv"
     # 2. escrever no arquivo um CSV pequeno: cabeçalho + 2 notícias
-    caminho.write_text("title,text\nChuva em Curitiba,Choveu 80 mm.\nCalor em Recife,Fez 35 graus.\n")
+    caminho.write_text(
+        "title,source,url,text\n"
+        "Chuva em Curitiba,Teste,https://exemplo.com/chuva,Choveu 80 mm.\n"
+        "Calor em Recife,Teste,https://exemplo.com/calor,Fez 35 graus.\n"
+    )
     df = load_articles(caminho)
     assert len(df) == 2
     assert df.iloc[0]["title"] == "Chuva em Curitiba"
@@ -69,12 +85,15 @@ def test_summarize_claude_recusa_levanta_runtime_error(claude_falso):
         summarize(claude_falso, "prompt de teste")
 
 
-def test_run_duas_noticias_cada_resumo_na_sua_linha(tmp_path, claude_falso):
-    # 1. arquivos temporários: o CSV de entrada e o caminho do CSV de saída
+def test_run_duas_noticias_cada_resumo_na_sua_linha(tmp_path, claude_falso, conn):
+    # 1. arquivo temporário: o CSV de entrada
     entrada = tmp_path / "articles.csv"
-    saida = tmp_path / "summaries.csv"
-    entrada.write_text("title,text\nChuva em Curitiba,Choveu 80 mm.\nCalor em Recife,Fez 35 graus.\n")
-    # 2. LLM falso: a 1ª chamada devolve o resumo da chuva e a 2ª, o do calor
+    entrada.write_text(
+        "title,source,url,text\n"
+        "Chuva em Curitiba,Teste,https://exemplo.com/chuva,Choveu 80 mm.\n"
+        "Calor em Recife,Teste,https://exemplo.com/calor,Fez 35 graus.\n"
+    )
+    # 2. Claude falso: a 1ª chamada devolve o resumo da chuva e a 2ª, o do calor
     resposta_chuva = SimpleNamespace(
         stop_reason="end_turn",
         content=[SimpleNamespace(type="text", text="Resumo da chuva.")],
@@ -84,11 +103,12 @@ def test_run_duas_noticias_cada_resumo_na_sua_linha(tmp_path, claude_falso):
         content=[SimpleNamespace(type="text", text="Resumo do calor.")],
     )
     claude_falso.messages.create.side_effect = [resposta_chuva, resposta_calor]
-    # 3. rodar o pipeline inteiro com o Claude falso
-    run(entrada, saida, client=claude_falso)
-    # 4. conferir o CSV de saída: colunas e cada resumo na linha da sua notícia
-    resultado = pd.read_csv(saida)
-    assert list(resultado.columns) == ["title", "text", "summary"]
-    assert list(resultado["summary"]) == ["Resumo da chuva.", "Resumo do calor."]
-    # 5. conferir que houve uma chamada ao LLM por notícia
+    # 3. rodar o pipeline inteiro com o Claude falso e o banco de teste
+    run(entrada, conn, client=claude_falso)
+    # 4. ler do banco e conferir cada resumo com a sua notícia
+    assert load_summaries(conn) == [
+        ("Chuva em Curitiba", "Resumo da chuva."),
+        ("Calor em Recife", "Resumo do calor."),
+    ]
+    # 5. conferir que houve uma chamada ao Claude por notícia
     assert claude_falso.messages.create.call_count == 2
