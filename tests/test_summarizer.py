@@ -29,7 +29,7 @@ def conn():
     database_url = os.environ.get("TEST_DATABASE_URL", "dbname=news_test")
     with psycopg.connect(database_url) as conn:
         conn.execute(Path("schema.sql").read_bytes())
-        conn.execute("TRUNCATE articles, summaries RESTART IDENTITY")
+        conn.execute("TRUNCATE articles, summaries, chunks RESTART IDENTITY")
         conn.commit()
         yield conn
 
@@ -112,3 +112,7 @@ def test_run_duas_noticias_cada_resumo_na_sua_linha(tmp_path, claude_falso, conn
     ]
     # 5. conferir que houve uma chamada ao Claude por notícia
     assert claude_falso.messages.create.call_count == 2
+    # 6. conferir que o texto de cada notícia chegou ao Claude
+    chamadas = claude_falso.messages.create.call_args_list
+    assert "Choveu 80 mm." in chamadas[0].kwargs["messages"][0]["content"]
+    assert "Fez 35 graus." in chamadas[1].kwargs["messages"][0]["content"]
