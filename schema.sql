@@ -14,3 +14,15 @@ CREATE TABLE IF NOT EXISTS summaries (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ;
+
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE IF NOT EXISTS chunks (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    article_id INTEGER NOT NULL REFERENCES articles (id),
+    position INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    embedding VECTOR(384) NOT NULL,
+    UNIQUE (article_id, position)
+);
