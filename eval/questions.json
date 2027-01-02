@@ -1,0 +1,62 @@
+[
+  {
+    "question": "Qual remédio para diabetes é aplicado só uma vez por semana?",
+    "relevant": [[16, 1]]
+  },
+  {
+    "question": "O que disse Kratochwill?",
+    "relevant": [[9, 3], [9, 6], [9, 7]]
+  },
+  {
+    "question": "Quantos passageiros cabem no avião que vai para Angra dos Reis?",
+    "relevant": [[11, 2]]
+  },
+  {
+    "question": "Qual é a alíquota da Cide-Digital?",
+    "relevant": [[1, 3], [3, 17]]
+  },
+  {
+    "question": "Quanto tempo o banco precisa esperar para me oferecer empréstimo no Pix?",
+    "relevant": [[12, 3]]
+  },
+  {
+    "question": "A nova variante da covid é mais grave?",
+    "relevant": [[19, 9]]
+  },
+  {
+    "question": "Quem foi a primeira mulher a presidir o Banco do Brasil?",
+    "relevant": [[6, 4]]
+  },
+  {
+    "question": "Quais são os sintomas da Mpox?",
+    "relevant": [[23, 5]]
+  },
+  {
+    "question": "Quem é o novo técnico do Botafogo?",
+    "relevant": [[31, 1]]
+  },
+  {
+    "question": "Onde vai ser o jogo do Brasil contra a Polônia?",
+    "relevant": [[25, 2]]
+  },
+  {
+    "question": "Para que vai servir a IA feita com o acervo da Biblioteca Nacional?",
+    "relevant": [[2, 3]]
+  },
+  {
+    "question": "Quais são os lotes falsificados do Sculptra?",
+    "relevant": [[15, 2]]
+  },
+  {
+    "question": "Qual brasileira ganhou ouro no World Masters de Judô?",
+    "relevant": [[33, 1], [33, 7]]
+  },
+  {
+    "question": "O que devo fazer em casa antes de viajar para evitar a dengue?",
+    "relevant": [[17, 7], [17, 8], [17, 9]]
+  },
+  {
+    "question": "Qual é o novo horário de largada da elite feminina na São Silvestre?",
+    "relevant": [[24, 9], [27, 3]]
+  }
+]
